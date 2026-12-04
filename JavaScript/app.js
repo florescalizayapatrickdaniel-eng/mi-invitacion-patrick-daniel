@@ -53,8 +53,6 @@ requestAnimationFrame(frame);
 })();
 
 /* ================= nombre letra por letra ================= */
-(function(){ let k=0; $$('#name .ln').forEach(el=>{ const t=el.dataset.t; el.innerHTML=t.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="ch" style="--k:${k++}">${c}</span>`).join('')}</span>`).join('<span class="sp"></span>'); k+=3 }) })();
-
 /* ================= secuencia de apertura ================= */
 const cover=$('#p0'), capwrap=$('#capwrap'), spin=$('#spin'), flip=$('#flip');
 let timers=[], anims=[], introDone=false, trailIv=null;
@@ -70,7 +68,7 @@ function placeCap(){ if(waiting){capwrap.style.transform=`translate(0,0) scale($
   capwrap.style.transform=`translate(${dx}px,${dy}px) scale(${sf})`; capwrap.style.opacity=1 }
 function A(el,kf,o){const a=el.animate(kf,o);anims.push(a);return a}
 let waiting=false;
-function startIntro(){
+function startIntro(){ if(introDone)return;
   body.classList.add('intro','solo'); const {si}=capScales();
   capwrap.style.opacity=1; capwrap.style.transform=`translate(0,0) scale(${si})`;
   cover.classList.add('lit0'); waiting=true; cover.classList.add('wait');
@@ -88,17 +86,14 @@ function runIntro(){
   at(2950,()=>{ body.classList.remove('solo'); clearInterval(trailIv); const s=capScales(); const f=`translate(${s.dx}px,${s.dy}px) scale(${s.sf})`;
     const a=A(capwrap,[{transform:`translate(0,0) scale(${s.si})`},{transform:f}],{duration:1400,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'});
     a.onfinish=()=>{capwrap.style.transform=f;a.cancel();spin.classList.add('swayc')} });
-  at(3800,()=>cover.classList.add('name-go','eye-go'));
-  at(5600,()=>cover.classList.add('title-go'));
-  at(6600,()=>{cover.classList.add('open','cta-go');const c=capCenterScreen();burst(c.x,c.y,60,3)});
+  at(6600,()=>{const c=capCenterScreen();burst(c.x,c.y,60,3)});
   at(7800,finishIntro);
 }
-cover.addEventListener('click',e=>{ if(waiting) runIntro() });
+cover.addEventListener('click',e=>{ if(waiting){runIntro();return} if(!introDone)finishIntro(); if(!e.target.closest('#capwrap'))next() });
 function finishIntro(){ body.classList.remove("solo"); capwrap.classList.remove("idle"); waiting=false; cover.classList.remove("wait"); timers.forEach(clearTimeout);timers=[]; clearInterval(trailIv);anims.forEach(a=>{try{a.cancel()}catch(e){}});anims=[];
-  introDone=true; cover.classList.add('lit','name-go','eye-go','title-go','cta-go','open','done');
+  introDone=true; cover.classList.add('lit','open','done');
   body.classList.remove('intro'); spin.classList.add('swayc'); placeCap();
   const c=capCenterScreen(); if(!reduce&&c.x) burst(c.x,c.y,40,3) }
-$('#skip').addEventListener('click',()=>{finishIntro()});
 $('#capwrap').addEventListener('click',()=>{ if(!introDone)return; spin.classList.remove('swayc');
   const a=spin.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(720deg)'}],{duration:1600,easing:'cubic-bezier(.4,0,.2,1)'});
   flip.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(360deg)'}],{duration:1600,easing:'cubic-bezier(.4,0,.2,1)'});
@@ -113,25 +108,25 @@ function ui(){ const pct=cur/(N-1)*100; $('#fill').style.width=pct+'%'; $('#mark
   dots.forEach((d,i)=>{d.classList.toggle('cur',i===cur);d.classList.toggle('past',i<cur);d.setAttribute('aria-current',i===cur?'step':'false')});
   $('#prev').disabled=cur===0; $('#next').disabled=cur===N-1 }
 function go(n,dir){
-  if(busy||n===cur||n<0||n>=N||body.classList.contains('intro'))return;
+  if(busy||n===cur||n<0||n>=N)return;
+  if(!introDone)finishIntro();
   dir=dir||(n>cur?1:-1); busy=true; const from=pages[cur], to=pages[n]; cur=n; ui();
   to.scrollTop=0; const pin=to.querySelector('.pin'); if(pin)pin.scrollTop=0;
   to.classList.add('on',dir>0?'in-F':'in-B'); from.classList.add(dir>0?'out-F':'out-B');
   const sw=$('#sweep'); sw.className='sweep'; void sw.offsetWidth; sw.classList.add(dir>0?'go':'back');
   const c={x:innerWidth/2,y:innerHeight*.5}; burst(c.x,c.y,26,2.4);
   finale=(n===N-1); if(n===N-1) finaleShow();
-  tick();
   setTimeout(()=>{ from.classList.remove('on','out-F','out-B'); to.classList.remove('in-F','in-B'); busy=false; if(n===0)placeCap() },1160);
 }
 let finIv=null; function finaleShow(){ clearInterval(finIv); let k=0; finIv=setInterval(()=>{ if(cur!==N-1){clearInterval(finIv);finale=false;return}
   burst(rnd(W*.15,W*.85),rnd(H*.15,H*.55),34,3); if(++k>40)clearInterval(finIv) },1100); setTimeout(()=>{ if(cur===N-1)burst(W/2,H*.4,110,5) },500) }
 const next=()=>go(cur+1,1), prev=()=>go(cur-1,-1);
-$('#next').addEventListener('click',next); $('#prev').addEventListener('click',prev); $('#cta').addEventListener('click',next);
+$('#next').addEventListener('click',next); $('#prev').addEventListener('click',prev);
 $('#again').addEventListener('click',()=>go(0,-1));
 addEventListener('keydown',e=>{ if(e.defaultPrevented)return; if(e.key==='ArrowRight'||e.key==='PageDown'||(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A')){e.preventDefault();next()} else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();prev()} else if(e.key==='Home')go(0); else if(e.key==='End')go(N-1) });
 let tx=0,ty=0,tt=0;
-let noSw=false; stage.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tx=t.clientX;ty=t.clientY;tt=Date.now();noSw=!!e.target.closest('.gal')},{passive:true});
-stage.addEventListener('touchend',e=>{if(noSw)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty; if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*1.4&&Date.now()-tt<900){dx<0?next():prev()}},{passive:true});
+stage.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tx=t.clientX;ty=t.clientY;tt=Date.now()},{passive:true});
+stage.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty; if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*1.4&&Date.now()-tt<900){dx<0?next():prev()}},{passive:true});
 let wl=0; stage.addEventListener('wheel',e=>{ const pin=pages[cur].querySelector('.pin'); const can=pin&&pin.scrollHeight>pin.clientHeight+4;
   if(Math.abs(e.deltaY)<30||Date.now()-wl<1200)return;
   if(can){ const atB=pin.scrollTop+pin.clientHeight>=pin.scrollHeight-4, atT=pin.scrollTop<=0; if((e.deltaY>0&&!atB)||(e.deltaY<0&&!atT))return }
